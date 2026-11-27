@@ -1,0 +1,312 @@
+const { Module } = require("../main");
+const { randomUUID } = require("node:crypto");
+const { loadBaileys } = require("../core/helpers");
+
+// SKS GAME HUB
+const GAME_HUB_URL = "https://your-game-hub.vercel.app";
+
+function buildContent(html) {
+  const responseId = randomUUID();
+
+  const response = {
+    __typename: "GenAIUnifiedResponse",
+    response_id: responseId,
+    sections: [{
+      __typename: "GenAIUnifiedResponseSection",
+      view_model: {
+        __typename: "GenAISingleLayoutViewModel",
+        primitive: {
+          __typename: "FOAHtmlPrimitiveDemoDONOTUSE",
+          trusted_sources: [],
+          payload: html
+        }
+      }
+    }]
+  };
+
+  return {
+    messageContextInfo: {
+      botMetadata: { botResponseId: responseId }
+    },
+    richResponseMessage: {
+      messageType: 1,
+      submessages: [{
+        messageType: 2,
+        messageText: "SKS GAME HUB - Open the game center."
+      }],
+      unifiedResponse: {
+        data: Buffer.from(JSON.stringify(response), "utf8")
+      },
+      contextInfo: {
+        isForwarded: true,
+        forwardOrigin: 4
+      }
+    }
+  };
+}
+
+async function sendHtml(client, jid, html) {
+  const { proto, generateWAMessageFromContent } =
+    await loadBaileys();
+
+  const message = generateWAMessageFromContent(
+    jid,
+    buildContent(html),
+    { userJid: client.user?.id }
+  );
+
+  const { messageContextInfo, ...innerMessage } =
+    message.message;
+
+  message.message = proto.Message.fromObject({
+    messageContextInfo,
+    botForwardedMessage: {
+      message: innerMessage
+    }
+  });
+
+  await client.relayMessage(jid, message.message, {
+    messageId: message.key.id
+  });
+
+  const edit = generateWAMessageFromContent(
+    jid,
+    proto.Message.fromObject({
+      botForwardedMessage: {
+        message: {
+          protocolMessage: {
+            key: message.key,
+            type: proto.Message.ProtocolMessage.Type.MESSAGE_EDIT,
+            timestampMs: Date.now(),
+            editedMessage: message.message
+          }
+        }
+      }
+    }),
+    { userJid: client.user?.id }
+  );
+
+  await client.relayMessage(jid, edit.message, {
+    messageId: edit.key.id
+  });
+
+  return message;
+}
+
+function gameDashboard() {
+  return `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+content="width=device-width,initial-scale=1,maximum-scale=1">
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:#101a23;
+ color:white;
+ font-family:Arial,sans-serif;
+}
+.header{
+ padding:23px 18px;
+ background:#172733;
+ border-bottom:1px solid #ffffff15;
+}
+.header h1{
+ color:#25D366;
+ font-size:25px;
+ margin:0;
+}
+.header p{
+ color:#9baeb9;
+ font-size:12px;
+}
+.container{
+ padding:17px;
+}
+.title{
+ font-size:21px;
+ margin-bottom:6px;
+}
+.sub{
+ color:#9baeb9;
+ font-size:13px;
+ margin-bottom:20px;
+}
+.card{
+ background:#1b2b37;
+ border:1px solid #ffffff12;
+ border-radius:15px;
+ padding:17px;
+ margin-bottom:13px;
+}
+.card h3{
+ margin:0 0 8px;
+ font-size:16px;
+}
+.card p{
+ color:#a8bac5;
+ font-size:12px;
+ margin:0;
+}
+.game{
+ display:flex;
+ align-items:center;
+ gap:13px;
+}
+.icon{
+ width:48px;
+ height:48px;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ background:#263e48;
+ border-radius:12px;
+ font-size:25px;
+}
+.gameinfo{flex:1}
+.play{
+ display:inline-block;
+ text-decoration:none;
+ background:#25D366;
+ color:#062b16;
+ padding:9px 14px;
+ border-radius:9px;
+ font-size:12px;
+ font-weight:bold;
+}
+.rank{
+ display:flex;
+ justify-content:space-between;
+ padding:11px 0;
+ border-bottom:1px solid #ffffff12;
+ font-size:13px;
+}
+.rank:last-child{border:0}
+.footer{
+ text-align:center;
+ color:#758b98;
+ font-size:11px;
+ padding:20px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+ <h1>SKS GAME HUB 🎮</h1>
+ <p>Play • Compete • Become Champion</p>
+</div>
+
+<div class="container">
+
+ <h2 class="title">Welcome Gamer 👋</h2>
+ <p class="sub">
+ Choose your favourite game and start playing!
+ </p>
+
+ <div class="card">
+  <h3>🏆 Global Leaderboard</h3>
+  <p>See the top players across all five games.</p>
+  <br>
+  <a class="play" href="${GAME_HUB_URL}/leaderboard">
+  VIEW LEADERBOARD
+  </a>
+ </div>
+
+ <h3>🎮 Available Games</h3>
+
+ <div class="card game">
+  <div class="icon">🏃</div>
+  <div class="gameinfo">
+   <h3>Subway Rush</h3>
+   <p>Endless running adventure</p>
+  </div>
+  <a class="play" href="${GAME_HUB_URL}/game/subway">PLAY</a>
+ </div>
+
+ <div class="card game">
+  <div class="icon">🛕</div>
+  <div class="gameinfo">
+   <h3>Temple Escape</h3>
+   <p>Escape the ancient temple</p>
+  </div>
+  <a class="play" href="${GAME_HUB_URL}/game/temple">PLAY</a>
+ </div>
+
+ <div class="card game">
+  <div class="icon">🐍</div>
+  <div class="gameinfo">
+   <h3>Snake Master</h3>
+   <p>Classic snake challenge</p>
+  </div>
+  <a class="play" href="${GAME_HUB_URL}/game/snake">PLAY</a>
+ </div>
+
+ <div class="card game">
+  <div class="icon">🧩</div>
+  <div class="gameinfo">
+   <h3>2048 Puzzle</h3>
+   <p>Number merging challenge</p>
+  </div>
+  <a class="play" href="${GAME_HUB_URL}/game/2048">PLAY</a>
+ </div>
+
+ <div class="card game">
+  <div class="icon">🏓</div>
+  <div class="gameinfo">
+   <h3>Ping Pong</h3>
+   <p>Arcade sports challenge</p>
+  </div>
+  <a class="play" href="${GAME_HUB_URL}/game/pingpong">PLAY</a>
+ </div>
+
+ <div class="card">
+  <h3>🥇 Individual Rankings</h3>
+  <p>Check the leaderboard of each individual game.</p>
+  <br>
+  <a class="play" href="${GAME_HUB_URL}/leaderboard">
+  EXPLORE RANKINGS
+  </a>
+ </div>
+
+</div>
+
+<div class="footer">
+ SKS GAME HUB<br>
+ Powered by SKS BOT
+</div>
+
+</body>
+</html>`;
+}
+
+Module({
+  pattern: "game",
+  fromMe: false,
+  desc: "Open SKS Game Hub",
+  type: "game",
+  use: "whatsapp"
+}, async (message) => {
+
+  try {
+    const html = gameDashboard();
+
+    return await sendHtml(
+      message.client,
+      message.jid,
+      html
+    );
+
+  } catch (error) {
+    console.error("SKS GAME ERROR:", error);
+
+    return message.sendReply(
+      "_Unable to open SKS Game Hub._"
+    );
+  }
+});
